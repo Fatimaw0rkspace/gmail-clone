@@ -1,0 +1,450 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gmail</title>
+
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Google-style icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0,0" rel="stylesheet">
+</head>
+
+<body>
+
+  <!-- TOP HEADER -->
+  <header class="topbar">
+
+    <div class="left-header">
+      <button class="icon-btn menu-btn" id="menuBtn" title="Main menu">
+        <span class="material-symbols-rounded">menu</span>
+      </button>
+
+      <div class="gmail-brand">
+        <svg class="gmail-logo" viewBox="0 0 48 36" aria-label="Gmail logo">
+          <path fill="#4285F4" d="M4 7.5 9 11v21H4a4 4 0 0 1-4-4V11a4 4 0 0 1 4-3.5z"/>
+          <path fill="#34A853" d="M39 11v21h5a4 4 0 0 0 4-4V11l-5 3.5z"/>
+          <path fill="#EA4335" d="M4 7.5 24 22 44 7.5A4 4 0 0 0 40 1L24 12.5 8 1a4 4 0 0 0-4 6.5z"/>
+          <path fill="#C5221F" d="M0 11v17a4 4 0 0 0 4 4V11z"/>
+          <path fill="#FBBC04" d="M44 11v21a4 4 0 0 0 4-4V11z"/>
+        </svg>
+        <span>Gmail</span>
+      </div>
+    </div>
+
+    <div class="search-area">
+      <span class="material-symbols-rounded search-icon">search</span>
+      <input type="text" id="searchInput" placeholder="Search mail">
+      <button class="icon-btn search-filter" title="Show search options">
+        <span class="material-symbols-rounded">tune</span>
+      </button>
+    </div>
+
+    <div class="right-header">
+      <button class="icon-btn" title="Help">
+        <span class="material-symbols-rounded">help_outline</span>
+      </button>
+      <button class="icon-btn" id="settingsBtn" title="Settings">
+        <span class="material-symbols-rounded">settings</span>
+      </button>
+      <button class="icon-btn" title="Google apps">
+        <span class="material-symbols-rounded">apps</span>
+      </button>
+      <button class="profile-btn" title="Google Account">F</button>
+    </div>
+
+  </header>
+
+  <!-- MAIN LAYOUT -->
+  <div class="main-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+      <button class="compose-btn" id="composeBtn">
+        <span class="material-symbols-rounded">edit</span>
+        <span>Compose</span>
+      </button>
+
+      <nav class="sidebar-nav">
+
+        <button class="nav-item active" data-folder="Inbox">
+          <span class="material-symbols-rounded">inbox</span>
+          <span>Inbox</span>
+          <b id="inboxCount">3</b>
+        </button>
+
+        <button class="nav-item" data-folder="Starred">
+          <span class="material-symbols-rounded">star</span>
+          <span>Starred</span>
+        </button>
+
+        <button class="nav-item" data-folder="Snoozed">
+          <span class="material-symbols-rounded">schedule</span>
+          <span>Snoozed</span>
+        </button>
+
+        <button class="nav-item" data-folder="Important">
+          <span class="material-symbols-rounded">label_important</span>
+          <span>Important</span>
+        </button>
+
+        <button class="nav-item" data-folder="Sent">
+          <span class="material-symbols-rounded">send</span>
+          <span>Sent</span>
+        </button>
+
+        <button class="nav-item" data-folder="Drafts">
+          <span class="material-symbols-rounded">draft</span>
+          <span>Drafts</span>
+          <b>1</b>
+        </button>
+
+        <button class="nav-item" id="moreBtn">
+          <span class="material-symbols-rounded">expand_more</span>
+          <span>More</span>
+        </button>
+
+        <div class="more-folders" id="moreFolders">
+          <button class="nav-item" data-folder="All Mail">
+            <span class="material-symbols-rounded">mail</span>
+            <span>All Mail</span>
+          </button>
+
+          <button class="nav-item" data-folder="Spam">
+            <span class="material-symbols-rounded">report</span>
+            <span>Spam</span>
+          </button>
+
+          <button class="nav-item" data-folder="Trash">
+            <span class="material-symbols-rounded">delete</span>
+            <span>Trash</span>
+          </button>
+        </div>
+           
+            <!-- CUSTOM EMAIL DEADLINE TRACKER -->
+        <button class="nav-item" id="deadlinesBtn">
+          <span class="material-symbols-rounded">event_note</span>
+          <span>Deadline Tracker</span>
+        </button>
+          
+
+      </nav>
+
+      <div class="labels-heading">
+        <span>Labels</span>
+        <button class="icon-btn small-btn" title="Create new label">
+          <span class="material-symbols-rounded">add</span>
+        </button>
+      </div>
+
+      <button class="nav-item label-item">
+        <span class="material-symbols-rounded">label</span>
+        <span>Personal</span>
+      </button>
+
+      <button class="nav-item label-item">
+        <span class="material-symbols-rounded">label</span>
+        <span>Work</span>
+      </button>
+
+      <div class="sidebar-footer">
+        <span class="material-symbols-rounded">cloud</span>
+        <div class="storage-text">
+          <div class="storage-line">
+            <span></span>
+          </div>
+          <small>0.2 GB of 15 GB used</small>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- EMAIL CONTENT -->
+    <main class="email-container">
+
+      <!-- TOOLBAR -->
+      <div class="toolbar">
+
+        <div class="toolbar-left">
+          <input type="checkbox" id="selectAll" title="Select all">
+
+          <button class="icon-btn" id="refreshBtn" title="Refresh">
+            <span class="material-symbols-rounded">refresh</span>
+          </button>
+
+          <button class="icon-btn" title="More">
+            <span class="material-symbols-rounded">more_vert</span>
+          </button>
+        </div>
+
+        <div class="toolbar-right">
+          <span id="emailRange">1-5 of 5</span>
+          <button class="icon-btn" title="Newer">
+            <span class="material-symbols-rounded">chevron_left</span>
+          </button>
+          <button class="icon-btn" title="Older">
+            <span class="material-symbols-rounded">chevron_right</span>
+          </button>
+          <button class="icon-btn" title="Keyboard">
+            <span class="material-symbols-rounded">keyboard</span>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- CATEGORY TABS -->
+      <div class="category-tabs">
+
+        <button class="category active" data-category="Primary">
+          <span class="material-symbols-rounded">inbox</span>
+          <div>
+            <strong>Primary</strong>
+            <small>Personal and important emails</small>
+          </div>
+        </button>
+
+        <button class="category" data-category="Promotions">
+          <span class="material-symbols-rounded">sell</span>
+          <div>
+            <strong>Promotions</strong>
+            <small>Offers and promotions</small>
+          </div>
+        </button>
+
+        <button class="category" data-category="Social">
+          <span class="material-symbols-rounded">group</span>
+          <div>
+            <strong>Social</strong>
+            <small>Social networks</small>
+          </div>
+        </button>
+
+      </div>
+
+      <!-- EMAIL LIST -->
+      <section class="email-list" id="emailList"></section>
+
+      <!-- GMAIL STYLE EMAIL DETAIL VIEW -->
+<section class="email-detail-view" id="emailDetailView" hidden>
+
+    <div class="message-toolbar">
+        <button class="icon-btn" id="backToInbox" title="Back to inbox">
+            <span class="material-symbols-rounded">arrow_back</span>
+        </button>
+        <span class="material-symbols-rounded">archive</span>
+        <span class="material-symbols-rounded">report</span>
+        <span class="material-symbols-rounded">delete</span>
+    </div>
+
+    <h1 id="detailSubject"></h1>
+
+    <div class="message-meta">
+        <div class="message-avatar" id="detailAvatar"></div>
+
+        <div class="message-sender-info">
+            <strong id="detailSender"></strong>
+            <span id="detailEmail"></span>
+        </div>
+
+        <span class="message-date" id="detailDate"></span>
+    </div>
+
+    <div class="email-message-body" id="detailBody"></div>
+
+</section>
+
+      <!-- EMPTY MESSAGE -->
+      <div class="empty-message" id="emptyMessage">
+        <span class="material-symbols-rounded">mail</span>
+        <h3>No emails here</h3>
+        <p>Your messages will appear here.</p>
+      </div>
+
+
+      <!-- EMAIL DEADLINE TRACKER -->
+      <section class="deadline-view" id="deadlineView" hidden>
+
+        
+<div class="deadline-header">
+    <div>
+        <h2>My Deadline Tracker</h2>
+        <p>Keep track of important dates mentioned in your emails.</p>
+    </div>
+
+    <div class="deadline-header-actions">
+        <button class="scan-emails-btn" id="scanEmailsBtn">
+            <span class="material-symbols-rounded">manage_search</span>
+            Scan Emails
+        </button>
+
+        <button class="add-deadline-btn" id="addDeadlineBtn">
+            <span class="material-symbols-rounded">add</span>
+            Add Deadline
+        </button>
+    </div>
+</div>
+
+
+        <!-- DEADLINE STATISTICS -->
+        <div class="deadline-stats">
+
+          <div class="deadline-stat-card">
+            <span class="material-symbols-rounded">calendar_month</span>
+            <h3 id="upcomingCount">0</h3>
+            <p>Upcoming</p>
+          </div>
+
+          <div class="deadline-stat-card">
+            <span class="material-symbols-rounded">warning</span>
+            <h3 id="overdueCount">0</h3>
+            <p>Overdue</p>
+          </div>
+
+          <div class="deadline-stat-card">
+            <span class="material-symbols-rounded">task_alt</span>
+            <h3 id="completedCount">0</h3>
+            <p>Completed</p>
+          </div>
+
+        </div>
+
+
+<div class="detected-suggestions-section" id="detectedSuggestionsSection" hidden>
+    <h3>Detected Deadline Suggestions</h3>
+    <p>Review dates found in your Gmail messages before saving them.</p>
+    <div id="detectedSuggestionsList"></div>
+</div>
+
+
+        <!-- DEADLINE FILTERS -->
+        <div class="deadline-tabs">
+
+          <button class="deadline-tab active" data-deadline-filter="All">
+            All Deadlines
+          </button>
+
+          <button class="deadline-tab" data-deadline-filter="Upcoming">
+            Upcoming
+          </button>
+
+          <button class="deadline-tab" data-deadline-filter="Overdue">
+            Overdue
+          </button>
+
+          <button class="deadline-tab" data-deadline-filter="Completed">
+            Completed
+          </button>
+
+        </div>
+
+        <!-- DEADLINES WILL APPEAR HERE -->
+        <div class="deadline-list" id="deadlineList">
+          <div class="deadline-empty">
+            <span class="material-symbols-rounded">event_available</span>
+            <h3>No deadlines yet</h3>
+            <p>Deadlines detected from your emails will appear here.</p>
+          </div>
+        </div>
+
+      </section>
+
+
+
+
+    </main>
+  </div>
+
+  <!-- SETTINGS PANEL -->
+  <aside class="settings-panel" id="settingsPanel">
+    <div class="settings-header">
+      <h2>Quick settings</h2>
+      <button class="icon-btn" id="closeSettings">
+        <span class="material-symbols-rounded">close</span>
+      </button>
+    </div>
+
+    <h3>Theme</h3>
+    <div class="theme-options">
+      <button class="theme-choice selected" data-theme="light">
+        <span class="theme-preview light-preview"></span>
+        Light
+      </button>
+      <button class="theme-choice" data-theme="dark">
+        <span class="theme-preview dark-preview"></span>
+        Dark
+      </button>
+    </div>
+
+    <h3>Density</h3>
+    <div class="density-options">
+      <button class="density-choice selected" data-density="comfortable">
+        <span class="material-symbols-rounded">view_agenda</span>
+        Comfortable
+      </button>
+      <button class="density-choice" data-density="compact">
+        <span class="material-symbols-rounded">view_stream</span>
+        Compact
+      </button>
+    </div>
+
+    <h3>Inbox type</h3>
+    <select id="inboxType">
+      <option>Default</option>
+      <option>Important first</option>
+      <option>Unread first</option>
+      <option>Starred first</option>
+    </select>
+
+    <p class="settings-note">
+      These settings change the appearance of this Gmail clone.
+    </p>
+  </aside>
+
+  <!-- COMPOSE WINDOW -->
+  <div class="compose-window" id="composeWindow">
+
+    <div class="compose-header">
+      <strong>New Message</strong>
+      <div>
+        <button class="icon-btn" id="minimizeCompose">
+          <span class="material-symbols-rounded">remove</span>
+        </button>
+        <button class="icon-btn" id="closeCompose">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+    </div>
+
+    <input type="email" id="recipient" placeholder="Recipients">
+    <input type="text" id="subject" placeholder="Subject">
+    <textarea id="messageBody" placeholder="Write your message..."></textarea>
+
+    <div class="compose-bottom">
+      <button class="send-btn" id="sendBtn">Send</button>
+      <button class="icon-btn" title="Formatting">
+        <span class="material-symbols-rounded">format_color_text</span>
+      </button>
+      <button class="icon-btn" title="Attach files">
+        <span class="material-symbols-rounded">attach_file</span>
+      </button>
+      <button class="icon-btn" title="Insert link">
+        <span class="material-symbols-rounded">link</span>
+      </button>
+      <button class="icon-btn" title="Emoji">
+        <span class="material-symbols-rounded">sentiment_satisfied</span>
+      </button>
+      <button class="icon-btn" title="Delete draft">
+        <span class="material-symbols-rounded">delete</span>
+      </button>
+    </div>
+
+  </div>
+
+  <script src="script.js?v=999"></script>
+</body>
+</html>

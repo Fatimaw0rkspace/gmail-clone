@@ -94,3 +94,9 @@ Roll No: 2024-BS-CS-364
 Watch the complete project demonstration:
 
 [https://youtu.be/2uItVXnhmpA]
+
+## Live Demo
+
+You can access the deployed Gmail Clone here:
+
+https://gmail-clone-0zpo.onrender.com

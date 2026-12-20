@@ -9,8 +9,24 @@ const fs = require("fs");
 const { randomUUID } = require("crypto");
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
+// SHORT-TERM GMAIL EMAIL CACHE
+const emailCache = new Map();
+const EMAIL_CACHE_TTL = 60 * 1000; // 60 seconds
 
+function getEmailCacheKey(sessionId, folder) {
+    return `${sessionId}:${folder}`;
+}
+
+function clearEmailCache(sessionId) {
+    const prefix = `${sessionId}:`;
+
+    for (const key of emailCache.keys()) {
+        if (key.startsWith(prefix)) {
+            emailCache.delete(key);
+        }
+    }
+}
 // DEADLINE TRACKER STORAGE
 
 const deadlinesFile = path.join(__dirname, "deadlines.json");
@@ -206,7 +222,7 @@ app.get("/api/user", async (req, res) => {
 
         res.json({
             connected: true,
-            email: profile.data.emailAddress
+           email: profile.data.emailAddress
         });
     } catch (error) {
         console.error(error.message);
@@ -214,11 +230,25 @@ app.get("/api/user", async (req, res) => {
     }
 });
 
-// Get inbox messages
+
+// Get emails from the selected Gmail folder
+
 app.get("/api/emails", async (req, res) => {
     try {
         if (!req.session.tokens) {
-            return res.status(401).json({ message: "Connect Gmail first." });
+            return res.status(401).json({
+                message: "Connect Gmail first."
+            });
+        }
+
+        const folder = req.query.folder || "Inbox";
+        const cacheKey = getEmailCacheKey(req.sessionID, folder);
+
+        // Return cached emails if they are still fresh.
+        const cached = emailCache.get(cacheKey);
+
+        if (cached && Date.now() - cached.time < EMAIL_CACHE_TTL) {
+            return res.json(cached.data);
         }
 
         oauth2Client.setCredentials(req.session.tokens);
@@ -228,55 +258,177 @@ app.get("/api/emails", async (req, res) => {
             auth: oauth2Client
         });
 
-        const response = await gmail.users.messages.list({
-            userId: "me",
-            maxResults: 30,
-            labelIds: ["INBOX"]
-        });
+        const getHeader = (headers, name) => {
+            const header = (headers || []).find(
+                h => (h.name || "").toLowerCase() === name.toLowerCase()
+            );
 
+            return header ? header.value : "";
+        };
+
+        // DRAFTS
+        if (folder === "Drafts") {
+            const draftResponse = await gmail.users.drafts.list({
+                userId: "me",
+                maxResults: 15
+            });
+
+            const drafts = draftResponse.data.drafts || [];
+            const emails = [];
+
+            // Fetch drafts in groups of five.
+            for (let i = 0; i < drafts.length; i += 5) {
+                const batch = drafts.slice(i, i + 5);
+
+                const results = await Promise.all(
+                    batch.map(draft =>
+                        gmail.users.drafts.get({
+                            userId: "me",
+                            id: draft.id,
+                            format: "metadata"
+                        })
+                    )
+                );
+
+                results.forEach((result, index) => {
+                    const message = result.data.message;
+                    if (!message) return;
+
+                    const headers = message.payload?.headers || [];
+
+                    emails.push({
+                        id: message.id,
+                        draftId: batch[index].id,
+                        threadId: message.threadId,
+                        from: getHeader(headers, "From"),
+                        to: getHeader(headers, "To"),
+                        subject: getHeader(headers, "Subject") || "(No subject)",
+                        date: getHeader(headers, "Date"),
+                        snippet: message.snippet || "",
+                        unread: false,
+                        starred: false,
+                        folder: "Drafts",
+                        category: "Primary"
+                    });
+                });
+            }
+
+            req.session.tokens = oauth2Client.credentials;
+
+            emailCache.set(cacheKey, {
+                data: emails,
+                time: Date.now()
+            });
+
+            return res.json(emails);
+        }
+
+        const folderLabels = {
+            "Inbox": ["INBOX"],
+            "Starred": ["STARRED"],
+            "Sent": ["SENT"],
+            "Spam": ["SPAM"],
+            "Trash": ["TRASH"],
+            "Important": ["IMPORTANT"]
+        };
+
+       const listOptions = {
+    userId: "me",
+    maxResults: 15
+};
+
+        if (folderLabels[folder]) {
+            listOptions.labelIds = folderLabels[folder];
+        } else if (folder === "All Mail") {
+            listOptions.q = "-in:spam -in:trash";
+        } else if (folder === "Snoozed") {
+            return res.json([]);
+        } else {
+            return res.status(400).json({
+                message: "Unknown email folder."
+            });
+        }
+
+        const response = await gmail.users.messages.list(listOptions);
         const messageIds = response.data.messages || [];
         const emails = [];
 
-        for (const item of messageIds) {
-            const result = await gmail.users.messages.get({
-                userId: "me",
-                id: item.id,
-                format: "full"
-            });
+        // Fetch message details in groups of five.
+        for (let i = 0; i < messageIds.length; i += 5) {
+            const batch = messageIds.slice(i, i + 5);
 
-            const headers = result.data.payload.headers || [];
+            const batchEmails = await Promise.all(
+                batch.map(async item => {
+                    const result = await gmail.users.messages.get({
+                        userId: "me",
+                        id: item.id,
+                        format: "metadata",
+                        metadataHeaders: [
+                            "From",
+                            "To",
+                            "Subject",
+                            "Date"
+                        ]
+                    });
 
-            const getHeader = (name) => {
-                const header = headers.find(
-                    h => h.name.toLowerCase() === name.toLowerCase()
-                );
-                return header ? header.value : "";
-            };
+                    const headers = result.data.payload?.headers || [];
+                    const labels = result.data.labelIds || [];
 
-            emails.push({
-                id: result.data.id,
-                threadId: result.data.threadId,
-                from: getHeader("From"),
-                to: getHeader("To"),
-                subject: getHeader("Subject"),
-                date: getHeader("Date"),
-                snippet: result.data.snippet,
-                unread: result.data.labelIds?.includes("UNREAD") || false,
-                starred: result.data.labelIds?.includes("STARRED") || false
-            });
+                    let category = "Primary";
+
+                    if (labels.includes("CATEGORY_SOCIAL")) {
+                        category = "Social";
+                    } else if (labels.includes("CATEGORY_PROMOTIONS")) {
+                        category = "Promotions";
+                    }
+
+                    return {
+                        id: result.data.id,
+                        threadId: result.data.threadId,
+                        from: getHeader(headers, "From"),
+                        to: getHeader(headers, "To"),
+                        subject: getHeader(headers, "Subject") || "(No subject)",
+                        date: getHeader(headers, "Date"),
+                        snippet: result.data.snippet || "",
+                        unread: labels.includes("UNREAD"),
+                        starred: labels.includes("STARRED"),
+                        folder,
+                        category
+                    };
+                })
+            );
+
+            emails.push(...batchEmails);
         }
 
         req.session.tokens = oauth2Client.credentials;
 
-        res.json(emails);
+        // Save successful results for 60 seconds.
+        emailCache.set(cacheKey, {
+            data: emails,
+            time: Date.now()
+        });
+
+        return res.json(emails);
+
     } catch (error) {
-        console.error(error.message);
-        res.status(500).json({ message: "Could not load emails." });
+        console.error("Email loading error:", error.message);
+        console.error(
+            "GMAIL API DETAILS:",
+            error.response?.data || error.message
+        );
+
+        return res.status(500).json({
+            message: "Could not load emails."
+        });
     }
 });
 
 
+
+
 // GET FULL EMAIL CONTENT FOR DEADLINE DETECTION
+
 
 app.get("/api/emails/deadline-scan", async (req, res) => {
     try {
@@ -293,59 +445,66 @@ app.get("/api/emails/deadline-scan", async (req, res) => {
             auth: oauth2Client
         });
 
-
-        // Get the latest 30 inbox emails
         const response = await gmail.users.messages.list({
             userId: "me",
-            maxResults: 30,
+            maxResults: 10,
             labelIds: ["INBOX"]
         });
 
         const messageIds = response.data.messages || [];
         const emails = [];
 
-        for (const item of messageIds) {
-            const result = await gmail.users.messages.get({
-                userId: "me",
-                id: item.id,
-                format: "full"
-            });
+        for (let i = 0; i < messageIds.length; i += 3) {
+            const batch = messageIds.slice(i, i + 3);
 
-            const headers = result.data.payload.headers || [];
+            const results = await Promise.all(
+                batch.map(item =>
+                    gmail.users.messages.get({
+                        userId: "me",
+                        id: item.id,
+                        format: "full"
+                    })
+                )
+            );
 
-            function getHeader(name) {
-                const header = headers.find(
-                    h => h.name.toLowerCase() === name.toLowerCase()
-                );
+            results.forEach(result => {
+                const headers = result.data.payload?.headers || [];
 
-                return header ? header.value : "";
-            }
+                const getHeader = name => {
+                    const header = headers.find(
+                        h => (h.name || "").toLowerCase() === name.toLowerCase()
+                    );
 
-            emails.push({
-                id: result.data.id,
-                subject: getHeader("Subject"),
-                from: getHeader("From"),
-                date: getHeader("Date"),
-                body: extractEmailBody(result.data.payload)
+                    return header ? header.value : "";
+                };
+
+                emails.push({
+                    id: result.data.id,
+                    subject: getHeader("Subject"),
+                    from: getHeader("From"),
+                    date: getHeader("Date"),
+                    body: extractEmailBody(result.data.payload)
+                });
             });
         }
 
         req.session.tokens = oauth2Client.credentials;
 
-        res.json({
+        return res.json({
             success: true,
             total: emails.length,
-            emails: emails
+            emails
         });
 
     } catch (error) {
         console.error("Deadline email scan error:", error.message);
 
-        res.status(500).json({
+        return res.status(500).json({
             message: "Could not scan Gmail messages."
         });
     }
 });
+
 
 console.log("DEADLINE SCANNER ROUTE REGISTERED");
 
@@ -391,12 +550,13 @@ app.post("/api/send", async (req, res) => {
             }
         });
 
-        req.session.tokens = oauth2Client.credentials;
+       req.session.tokens = oauth2Client.credentials;
+clearEmailCache(req.sessionID);
 
-        res.json({
-            success: true,
-            messageId: result.data.id
-        });
+res.json({
+    success: true,
+    messageId: result.data.id
+});
     } catch (error) {
         console.error(error.message);
         res.status(500).json({
@@ -525,6 +685,80 @@ app.post("/api/logout", (req, res) => {
         res.json({ success: true });
     });
 });
+
+// ARCHIVE, SPAM AND DELETE EMAILS
+
+app.post("/api/emails/:id/action", async (req, res) => {
+    try {
+        if (!req.session.tokens) {
+            return res.status(401).json({
+                error: "Please connect Gmail first."
+            });
+        }
+
+        const { id } = req.params;
+        const { action } = req.body;
+
+        oauth2Client.setCredentials(req.session.tokens);
+
+        const gmail = google.gmail({
+            version: "v1",
+            auth: oauth2Client
+        });
+
+        if (action === "archive") {
+            await gmail.users.messages.modify({
+                userId: "me",
+                id: id,
+                requestBody: {
+                    removeLabelIds: ["INBOX"]
+                }
+            });
+        }
+
+        else if (action === "spam") {
+            await gmail.users.messages.modify({
+                userId: "me",
+                id: id,
+                requestBody: {
+                    addLabelIds: ["SPAM"],
+                    removeLabelIds: ["INBOX"]
+                }
+            });
+        }
+
+        else if (action === "delete") {
+            await gmail.users.messages.trash({
+                userId: "me",
+                id: id
+            });
+        }
+
+        else {
+            return res.status(400).json({
+                error: "Invalid email action."
+            });
+        }
+
+        req.session.tokens = oauth2Client.credentials;
+clearEmailCache(req.sessionID);
+
+res.json({
+    success: true,
+    message: "Email action completed."
+});
+
+    } catch (error) {
+        console.error("Email action error:", error);
+        console.error("GMAIL API ERROR DETAILS:", error.response?.data || error.message);
+
+        res.status(500).json({
+            error: "Could not perform the email action."
+        });
+    }
+});
+
+
 
 app.listen(PORT, () => {
     console.log(`Gmail Clone running at http://localhost:${PORT}`);

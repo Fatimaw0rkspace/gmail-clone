@@ -39,68 +39,86 @@ const deadlineView = document.getElementById("deadlineView");
 }, true);
 
 
-const emails = [
-  {
-    id: 1,
-    sender: "Google",
-    email: "no-reply@google.com",
-    subject: "Security alert",
-    preview: "A new sign-in was detected on your Google Account.",
-    date: "10:30 AM",
-    folder: "Inbox",
-    category: "Primary",
-    starred: false,
-    read: false
-  },
-  {
-    id: 2,
-    sender: "YouTube",
-    email: "youtube@google.com",
-    subject: "New videos for you",
-    preview: "Check out the latest videos recommended for you.",
-    date: "9:15 AM",
-    folder: "Inbox",
-    category: "Social",
-    starred: true,
-    read: false
-  },
-  {
-    id: 3,
-    sender: "LinkedIn",
-    email: "notifications@linkedin.com",
-    subject: "You appeared in 5 searches",
-    preview: "See who is discovering your professional profile.",
-    date: "Yesterday",
-    folder: "Inbox",
-    category: "Social",
-    starred: false,
-    read: true
-  },
-  {
-    id: 4,
-    sender: "Amazon",
-    email: "updates@amazon.com",
-    subject: "Your order update",
-    preview: "Your order has been updated. View the details here.",
-    date: "Yesterday",
-    folder: "Inbox",
-    category: "Promotions",
-    starred: false,
-    read: false
-  },
-  {
-    id: 5,
-    sender: "Microsoft",
-    email: "account@microsoft.com",
-    subject: "Your monthly account summary",
-    preview: "Here is your latest account activity summary.",
-    date: "Mon",
-    folder: "Inbox",
-    category: "Primary",
-    starred: false,
-    read: true
-  }
-];
+let emails = [];
+let emailsAreLoading = false;
+let inboxUnreadCount = 0;
+
+// Load real emails from Gmail
+
+
+let emailLoadRequest = 0;
+
+// Load real emails from Gmail
+async function loadGmailEmails() {
+    const folderToLoad = currentFolder;
+    const requestId = ++emailLoadRequest;
+    emailsAreLoading = true;
+
+    // Keep old content in memory, but show a loading message.
+    emailList.style.visibility = "hidden";
+    emptyMessage.textContent = `Loading ${folderToLoad}...`;
+    emptyMessage.style.display = "block";
+
+    try {
+        const response = await fetch(
+            `/api/emails?folder=${encodeURIComponent(folderToLoad)}`,
+            { credentials: "same-origin" }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.message || `Gmail request failed: ${response.status}`
+            );
+        }
+
+        if (!Array.isArray(result)) {
+            throw new Error("Gmail returned an unexpected response.");
+        }
+
+        // Ignore an older request if the user has switched folders.
+        if (requestId !== emailLoadRequest || folderToLoad !== currentFolder) {
+            return false;
+        }
+
+        emails = result.map(email => ({
+            id: email.id,
+            draftId: email.draftId || null,
+            sender: email.from || "Unknown sender",
+            email: email.from || "",
+            subject: email.subject || "(No subject)",
+            preview: email.snippet || "",
+            date: email.date || "",
+            folder: email.folder || folderToLoad,
+            category: email.category || "Primary",
+            starred: email.starred || false,
+            read: !email.unread
+        }));
+
+        emailsAreLoading = false;
+        emailList.style.visibility = "visible";
+        displayEmails();
+
+        return true;
+
+    } catch (error) {
+        if (requestId !== emailLoadRequest) {
+            return false;
+        }
+
+        console.error("Gmail loading error:", error);
+emailsAreLoading = false;
+        emailList.style.visibility = "hidden";
+        emptyMessage.textContent =
+            `Could not load ${folderToLoad}. Please try Refresh.`;
+        emptyMessage.style.display = "block";
+
+        return false;
+    }
+}
+
+
 
 let currentFolder = "Inbox";
 let currentCategory = "Primary";
@@ -114,88 +132,93 @@ const settingsPanel = document.getElementById("settingsPanel");
 // DISPLAY EMAILS
 
 function displayEmails() {
-  emailList.innerHTML = "";
+    emailList.innerHTML = "";
 
-  let filteredEmails = emails.filter(email => {
-    let folderMatch = false;
+    let filteredEmails = emails.filter(email => {
+        // Only apply category filtering inside Inbox
+        let categoryMatch =
+            currentFolder !== "Inbox" ||
+            email.category === currentCategory;
 
-    if (currentFolder === "Inbox") {
-      folderMatch = email.folder === "Inbox";
-    } else if (currentFolder === "Starred") {
-      folderMatch = email.starred;
-    } else if (currentFolder === "All Mail") {
-      folderMatch = email.folder === "Inbox" ||
-                    email.folder === "Sent" ||
-                    email.folder === "Archive";
-    } else {
-      folderMatch = email.folder === currentFolder;
-    }
+        let searchText = searchInput.value.toLowerCase();
 
-    let categoryMatch =
-      currentFolder !== "Inbox" ||
-      email.category === currentCategory;
+        let searchMatch =
+            email.sender.toLowerCase().includes(searchText) ||
+            email.subject.toLowerCase().includes(searchText) ||
+            email.preview.toLowerCase().includes(searchText) ||
+            email.email.toLowerCase().includes(searchText);
 
-    let searchText = searchInput.value.toLowerCase();
-
-    let searchMatch =
-      email.sender.toLowerCase().includes(searchText) ||
-      email.subject.toLowerCase().includes(searchText) ||
-      email.preview.toLowerCase().includes(searchText) ||
-      email.email.toLowerCase().includes(searchText);
-
-    return folderMatch && categoryMatch && searchMatch;
-  });
-
-  filteredEmails.forEach(email => {
-    let row = document.createElement("div");
-
-    row.className = "email-row";
-    if (email.read) {
-      row.classList.add("read");
-    }
-
-    row.innerHTML = `
-      <input type="checkbox" class="email-checkbox"
-        aria-label="Select email">
-
-      <button class="email-star ${email.starred ? "starred" : ""}"
-        title="Star">
-        ${email.starred ? "★" : "☆"}
-      </button>
-
-      <span class="material-symbols-rounded email-important">
-        label_important
-      </span>
-
-      <span class="email-sender">${email.sender}</span>
-
-      <span class="email-subject">
-        ${email.subject}
-        <small>- ${email.preview}</small>
-      </span>
-
-      <span class="email-date">${email.date}</span>
-    `;
-
-    row.querySelector(".email-star").addEventListener("click", event => {
-      event.stopPropagation();
-      email.starred = !email.starred;
-      displayEmails();
+        return categoryMatch && searchMatch;
     });
 
-    row.addEventListener("click", event => {
-      if (event.target.type === "checkbox") return;
-      openEmail(email);
+    filteredEmails.forEach(email => {
+        let row = document.createElement("div");
+
+        row.className = "email-row";
+
+        if (email.read) {
+            row.classList.add("read");
+        }
+
+        row.innerHTML = `
+            <input type="checkbox" class="email-checkbox"
+                aria-label="Select email">
+
+            <button class="email-star ${email.starred ? "starred" : ""}"
+                title="Star">
+                ${email.starred ? "★" : "☆"}
+            </button>
+
+            <span class="material-symbols-rounded email-important">
+                label_important
+            </span>
+
+            <span class="email-sender"></span>
+
+            <span class="email-subject">
+                <span class="subject-text"></span>
+                <small class="preview-text"></small>
+            </span>
+
+            <span class="email-date"></span>
+        `;
+
+        row.querySelector(".email-sender").textContent = email.sender;
+        row.querySelector(".subject-text").textContent = email.subject;
+        row.querySelector(".preview-text").textContent = " - " + email.preview;
+        row.querySelector(".email-date").textContent = email.date;
+
+        row.querySelector(".email-star").addEventListener("click", event => {
+            event.stopPropagation();
+            email.starred = !email.starred;
+            displayEmails();
+        });
+
+        row.addEventListener("click", event => {
+            if (event.target.type === "checkbox") return;
+            openEmail(email);
+        });
+
+        emailList.appendChild(row);
     });
 
-    emailList.appendChild(row);
-  });
+   if (emailsAreLoading) {
+    emptyMessage.textContent = `Loading ${currentFolder}...`;
+    emptyMessage.style.display = "block";
+} else {
+    emptyMessage.textContent = "No emails found.";
+    emptyMessage.style.display =
+        filteredEmails.length === 0 ? "block" : "none";
+}
 
-  emptyMessage.style.display =
-    filteredEmails.length === 0 ? "block" : "none";
+   if (currentFolder === "Inbox") {
+    inboxUnreadCount = emails.filter(email =>
+        !email.read
+    ).length;
+}
 
-  document.getElementById("inboxCount").textContent =
-    emails.filter(email => email.folder === "Inbox" && !email.read).length;
+document.getElementById("inboxCount").textContent =
+    inboxUnreadCount;
 }
 
 // OPEN EMAIL IN GMAIL STYLE VIEW
@@ -203,7 +226,7 @@ function displayEmails() {
 
 
 function openEmail(email) {
-
+    currentOpenedEmail = email;
     email.read = true;
     displayEmails();
 
@@ -240,16 +263,18 @@ function openEmail(email) {
 // SIDEBAR FOLDERS
 
 document.querySelectorAll(".nav-item[data-folder]").forEach(button => {
-  button.addEventListener("click", () => {
-    currentFolder = button.dataset.folder;
+    button.addEventListener("click", async () => {
+        currentFolder = button.dataset.folder;
 
-    document.querySelectorAll(".nav-item").forEach(item => {
-      item.classList.remove("active");
+        document.querySelectorAll(".nav-item").forEach(item => {
+            item.classList.remove("active");
+        });
+
+        button.classList.add("active");
+
+        showEmailView();
+        await loadGmailEmails();
     });
-
-    button.classList.add("active");
-    displayEmails();
-  });
 });
 
 // CATEGORY TABS
@@ -419,9 +444,8 @@ document.getElementById("inboxType").addEventListener("change", event => {
 });
 
 // REFRESH
-
-document.getElementById("refreshBtn").addEventListener("click", () => {
-  displayEmails();
+document.getElementById("refreshBtn").addEventListener("click", async () => {
+    await loadGmailEmails();
 });
 
 // SELECT ALL
@@ -433,9 +457,7 @@ document.getElementById("selectAll").addEventListener("change", event => {
 });
 
 // INITIAL DISPLAY
-
-displayEmails();
-
+loadGmailEmails();
  // =====================================
  // EMAIL DEADLINE TRACKER
  // =====================================
@@ -484,10 +506,7 @@ function showEmailView() {
 // Connect sidebar button
 deadlinesBtn.addEventListener("click", showDeadlineTracker);
 
-// Return to email view when another folder is selected
-document.querySelectorAll(".nav-item[data-folder]").forEach(button => {
-    button.addEventListener("click", showEmailView);
-});
+
 
 // Return to email view when a category is selected
 document.querySelectorAll(".category").forEach(button => {
@@ -1074,3 +1093,79 @@ function ignoreDetectedDeadline(index) {
     detectedSuggestions.splice(index, 1);
     renderDetectedSuggestions();
 }
+
+// CURRENT OPEN EMAIL
+let currentOpenedEmail = null;
+
+// Perform Gmail email actions
+async function performEmailAction(action) {
+    if (!currentOpenedEmail || !currentOpenedEmail.id) {
+        alert("Please open an email first.");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/api/emails/${currentOpenedEmail.id}/action`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "same-origin",
+                body: JSON.stringify({ action })
+            }
+        );
+
+      const responseText = await response.text();
+
+let result;
+
+try {
+    result = JSON.parse(responseText);
+} catch (error) {
+    console.error("Server returned HTML or invalid JSON:", responseText);
+    throw new Error(
+        `Server returned HTML instead of JSON. HTTP status: ${response.status}. Check the server route.`
+    );
+}
+
+if (!response.ok) {
+    throw new Error(result.error || "Action failed");
+}
+
+       currentOpenedEmail = null;
+
+// Restore the email list and hide the detail view
+showEmailView();
+
+const loaded = await loadGmailEmails();
+
+if (loaded) {
+    alert("Email action completed successfully.");
+} else {
+    alert("The email action was accepted, but the folder could not refresh. Please check Gmail.");
+}
+
+    } catch (error) {
+        alert("Unable to perform action: " + error.message);
+    }
+}
+
+// Archive
+document.getElementById("archiveEmailBtn")
+    ?.addEventListener("click", () => {
+        performEmailAction("archive");
+    });
+
+// Report spam
+document.getElementById("reportSpamBtn")
+    ?.addEventListener("click", () => {
+        performEmailAction("spam");
+    });
+
+// Delete
+document.getElementById("deleteEmailBtn")
+    ?.addEventListener("click", () => {
+        performEmailAction("delete");
+    });
